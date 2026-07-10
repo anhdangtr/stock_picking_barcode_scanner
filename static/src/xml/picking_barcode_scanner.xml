@@ -1,0 +1,180 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+    <t t-name="stock_picking_camera_scanner.ScannerAction">
+        <div class="o_action o_stock_picking_camera_scanner">
+            <Layout display="display">
+                <t t-set-slot="layout-buttons">
+                    <div class="o_cp_buttons" role="toolbar" aria-label="Scanner actions">
+                        <button
+                            t-if="!state.scanning"
+                            type="button"
+                            class="btn btn-primary"
+                            t-on-click="startCamera"
+                        >
+                            Scan Product
+                        </button>
+                        <button
+                            type="button"
+                            class="btn btn-outline-secondary"
+                            t-on-click="onManualSearch"
+                        >
+                            Process Barcode
+                        </button>
+                        <button
+                            t-if="state.picking"
+                            type="button"
+                            class="btn btn-outline-secondary"
+                            t-on-click="openPicking"
+                        >
+                            Back to Delivery
+                        </button>
+                    </div>
+                </t>
+
+                <div class="container-fluid py-3">
+                    <div class="row g-3">
+                        <div class="col-12 col-xl-4">
+                            <div class="card shadow-sm h-100">
+                                <div class="card-body">
+                                    <h2 class="h4 mb-3">Scan Product Barcode</h2>
+                                    <p class="text-muted mb-3">
+                                        You are scanning inside the current delivery order. Each valid scan
+                                        immediately updates the picked quantity for the matching line.
+                                    </p>
+                                    <label class="form-label" for="barcode_input">
+                                        Product Barcode
+                                    </label>
+                                    <div class="input-group mb-3">
+                                        <input
+                                            id="barcode_input"
+                                            type="text"
+                                            class="form-control"
+                                            t-att-value="state.barcodeInput"
+                                            placeholder="Scan or enter a product barcode"
+                                            t-on-input="updateBarcodeInput"
+                                            t-on-keydown="onBarcodeKeydown"
+                                        />
+                                        <button
+                                            type="button"
+                                            class="btn btn-outline-primary"
+                                            t-on-click="onManualSearch"
+                                        >
+                                            Update
+                                        </button>
+                                    </div>
+                                    <div t-if="state.scannedBarcode" class="mb-3">
+                                        <span class="badge text-bg-light border">
+                                            Last scanned barcode: <t t-esc="state.scannedBarcode"/>
+                                        </span>
+                                    </div>
+                                    <div t-if="state.statusMessage" class="alert alert-info mb-2">
+                                        <t t-esc="state.statusMessage"/>
+                                    </div>
+                                    <div t-if="state.errorMessage" class="alert alert-danger mb-0">
+                                        <t t-esc="state.errorMessage"/>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="col-12 col-xl-8">
+                            <div class="card shadow-sm h-100">
+                                <div class="card-body">
+                                    <t t-if="state.loading and !state.picking">
+                                        <div class="d-flex align-items-center gap-2">
+                                            <span class="spinner-border spinner-border-sm"/>
+                                            <span>Loading delivery order data...</span>
+                                        </div>
+                                    </t>
+                                    <t t-elif="state.picking">
+                                        <div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-3">
+                                            <div>
+                                                <h2 class="h4 mb-1">
+                                                    <t t-esc="state.picking.name"/>
+                                                </h2>
+                                                <div class="text-muted">
+                                                    Customer:
+                                                    <strong t-esc="state.picking.partner_name or '-'"/>
+                                                </div>
+                                                <div class="text-muted">
+                                                    Source:
+                                                    <strong t-esc="state.picking.source_location"/>
+                                                    |
+                                                    Destination:
+                                                    <strong t-esc="state.picking.destination_location"/>
+                                                </div>
+                                            </div>
+                                            <div class="text-end">
+                                                <div class="badge text-bg-light border mb-2">
+                                                    Status: <t t-esc="state.picking.state"/>
+                                                </div>
+                                                <div class="text-muted">
+                                                    Source Document:
+                                                    <strong t-esc="state.picking.origin or '-'"/>
+                                                </div>
+                                            </div>
+                                        </div>
+                                        <div class="table-responsive">
+                                            <table class="table table-sm align-middle o_stock_picking_camera_scanner__table">
+                                                <thead>
+                                                    <tr>
+                                                        <th>Product</th>
+                                                        <th>Barcode</th>
+                                                        <th class="text-end">Demand</th>
+                                                        <th class="text-end">Picked</th>
+                                                        <th class="text-end">Remaining</th>
+                                                        <th>Locations</th>
+                                                    </tr>
+                                                </thead>
+                                                <tbody>
+                                                    <tr
+                                                        t-foreach="state.lines"
+                                                        t-as="line"
+                                                        t-key="line.id"
+                                                        t-att-class="line.id === state.lastScannedLineId ? 'o_scanner_line_active' : (line.is_done ? 'o_scanner_line_done' : '')"
+                                                    >
+                                                        <td>
+                                                            <strong t-esc="line.product_name"/>
+                                                        </td>
+                                                        <td t-esc="line.product_barcode or '-'"/>
+                                                        <td class="text-end">
+                                                            <t t-esc="line.demand_qty"/>
+                                                            <span class="text-muted" t-esc="' ' + line.uom_name"/>
+                                                        </td>
+                                                        <td class="text-end">
+                                                            <t t-esc="line.done_qty"/>
+                                                            <span class="text-muted" t-esc="' ' + line.uom_name"/>
+                                                        </td>
+                                                        <td class="text-end">
+                                                            <t t-esc="line.remaining_qty"/>
+                                                            <span class="text-muted" t-esc="' ' + line.uom_name"/>
+                                                        </td>
+                                                        <td>
+                                                            <div t-esc="line.source_location"/>
+                                                            <div class="text-muted small" t-esc="line.destination_location"/>
+                                                        </td>
+                                                    </tr>
+                                                </tbody>
+                                            </table>
+                                        </div>
+                                        <div t-if="!state.lines.length" class="alert alert-warning mb-0">
+                                            This delivery order does not contain any lines to pick.
+                                        </div>
+                                    </t>
+                                    <t t-else="">
+                                        <div class="o_stock_picking_camera_scanner__empty">
+                                            <h2 class="h4">Delivery Order Not Available</h2>
+                                            <p class="text-muted mb-0">
+                                                Please return to the delivery order and open the scanner from the form button.
+                                            </p>
+                                        </div>
+                                    </t>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </Layout>
+        </div>
+    </t>
+</templates>
